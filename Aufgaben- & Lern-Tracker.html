@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tages-Tracker</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: #f3f4f6;
+      color: #111827;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 520px;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      margin-bottom: 6px;
+    }
+
+    .sub {
+      color: #6b7280;
+      font-size: 0.9rem;
+      margin-bottom: 20px;
+    }
+
+    .progress-box {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 20px;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .bar-bg {
+      height: 10px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #2563eb;
+      transition: width 0.25s ease;
+    }
+
+    form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    input[type="text"],
+    select {
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+
+    input[type="text"] {
+      flex: 1;
+    }
+
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .filter-btn {
+      background: #f3f4f6;
+      color: #374151;
+      font-size: 0.85rem;
+      padding: 6px 12px;
+    }
+
+    .filter-btn.active {
+      background: #111827;
+      color: #fff;
+    }
+
+    ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+    }
+
+    .left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .done span.title {
+      text-decoration: line-through;
+      color: #9ca3af;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-weight: 600;
+    }
+
+    .del-btn {
+      background: transparent;
+      color: #9ca3af;
+      padding: 4px 8px;
+      font-size: 1rem;
+    }
+
+    .del-btn:hover {
+      color: #dc2626;
+      background: #fef2f2;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Mein Tages-Tracker</h1>
+    <p class="sub">Aufgaben mit Kategorie, Filter und Fortschritt (wird lokal gespeichert)</p>
+
+    <div class="progress-box">
+      <div class="progress-header">
+        <span>Fortschritt</span>
+        <span id="progressText">0 / 0 erledigt (0%)</span>
+      </div>
+      <div class="bar-bg">
+        <div class="bar-fill" id="progressBar"></div>
+      </div>
+    </div>
+
+    <form id="taskForm">
+      <input type="text" id="taskInput" placeholder="Neue Aufgabe eingeben..." required />
+      <select id="categorySelect">
+        <option value="Code">Code</option>
+        <option value="Schule/Uni">Schule/Uni</option>
+        <option value="Privat">Privat</option>
+      </select>
+      <button type="submit">Hinzufügen</button>
+    </form>
+
+    <div class="filters">
+      <button class="filter-btn active" data-filter="alle">Alle</button>
+      <button class="filter-btn" data-filter="offen">Offen</button>
+      <button class="filter-btn" data-filter="erledigt">Erledigt</button>
+    </div>
+
+    <ul id="taskList"></ul>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "tages_tracker_v1";
+    let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [
+      { id: 1, title: "HTML/CSS-Grundlagen wiederholen", category: "Code", done: true },
+      { id: 2, title: "30 Minuten lesen", category: "Privat", done: false }
+    ];
+    let currentFilter = "alle";
+
+    const taskForm = document.getElementById("taskForm");
+    const taskInput = document.getElementById("taskInput");
+    const categorySelect = document.getElementById("categorySelect");
+    const taskList = document.getElementById("taskList");
+    const progressText = document.getElementById("progressText");
+    const progressBar = document.getElementById("progressBar");
+    const filterButtons = document.querySelectorAll(".filter-btn");
+
+    function saveTasks() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    function updateProgress() {
+      const total = tasks.length;
+      const completed = tasks.filter((t) => t.done).length;
+      const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+      progressText.textContent = `${completed} / ${total} erledigt (${percent}%)`;
+      progressBar.style.width = `${percent}%`;
+    }
+
+    function renderTasks() {
+      taskList.innerHTML = "";
+
+      const filtered = tasks.filter((task) => {
+        if (currentFilter === "offen") return !task.done;
+        if (currentFilter === "erledigt") return task.done;
+        return true;
+      });
+
+      filtered.forEach((task) => {
+        const li = document.createElement("li");
+        if (task.done) li.classList.add("done");
+
+        const left = document.createElement("div");
+        left.className = "left";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = task.done;
+        checkbox.addEventListener("change", () => {
+          task.done = checkbox.checked;
+          saveTasks();
+          render();
+        });
+
+        const title = document.createElement("span");
+        title.className = "title";
+        title.textContent = task.title;
+
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = task.category;
+
+        left.append(checkbox, title, badge);
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "del-btn";
+        delBtn.textContent = "✕";
+        delBtn.title = "Löschen";
+        delBtn.addEventListener("click", () => {
+          tasks = tasks.filter((t) => t.id !== task.id);
+          saveTasks();
+          render();
+        });
+
+        li.append(left, delBtn);
+        taskList.appendChild(li);
+      });
+    }
+
+    function render() {
+      updateProgress();
+      renderTasks();
+    }
+
+    taskForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = taskInput.value.trim();
+      if (!title) return;
+
+      tasks.unshift({
+        id: Date.now(),
+        title,
+        category: categorySelect.value,
+        done: false
+      });
+
+      taskInput.value = "";
+      saveTasks();
+      render();
+    });
+
+    filterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filterButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        renderTasks();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
